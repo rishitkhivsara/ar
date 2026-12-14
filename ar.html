@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elveero | View in your room</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}
+body{margin:0 auto;max-width:620px;padding:12px;font:15px/1.4 system-ui,sans-serif;background:#f4f1ec;color:#1f1d1a}
+h1{font-size:19px;margin:4px 0 10px}h1 small{font-weight:400;color:#6d675e;font-size:13px}
+model-viewer{width:100%;height:56vh;background:#e7e2d9;border-radius:12px}
+.ar,.main{font:600 16px system-ui;border:0;border-radius:10px;background:#8a5a2b;color:#fff;padding:13px 18px}
+.ar{position:absolute;left:12px;right:12px;bottom:12px}
+#sh{display:flex;gap:10px;overflow-x:auto;padding:10px 0}
+#sh button{flex:0 0 60px;border:0;background:none;font:11px system-ui;padding:0}
+#sh canvas{width:56px;height:56px;border-radius:8px;border:2px solid #ddd6ca;display:block;margin:auto}
+#sh .on canvas{border:3px solid #8a5a2b}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+label{font-size:12px;color:#6d675e}input,select{width:100%;font-size:16px;padding:7px;border:1px solid #ddd6ca;border-radius:8px;background:#fff}
+details{background:#fff;border:1px solid #ddd6ca;border-radius:12px;padding:12px;margin:10px 0}
+p{font-size:13px;color:#6d675e;margin:6px 0}
+</style></head><body>
+<h1>elveero <small>BY NAMOH</small></h1>
+<model-viewer id="mv" ar ar-modes="webxr quick-look" ar-scale="auto" ar-placement="wall" xr-environment environment-image="neutral" exposure="1.05" tone-mapping="neutral" camera-controls interaction-prompt="none" shadow-intensity="1" camera-orbit="-25deg 80deg auto" alt="3D furniture unit">
+<button slot="ar-button" class="ar">View in my room</button></model-viewer>
+<p id="note"></p>
+<div id="fit"><label>Make it narrower or wider <input id="kx" type="range" min="70" max="130" value="100"></label><label>Make it shorter or taller <input id="ky" type="range" min="70" max="130" value="100"></label></div>
+<div id="sh"></div>
+<p id="size"></p><p id="changed" hidden><b>Resized from the quoted design. Please ask us to confirm size and price.</b></p>
+<p>Visual preview only. Confirm the shade with a physical sample.</p>
+<details id="admin"><summary>Make a client link</summary>
+<div class="g"><label>Width (ft)<input id="w" type="number" step="0.5" value="6"></label><label>Height (ft)<input id="h" type="number" step="0.5" value="7"></label><label>Depth (ft)<input id="d" type="number" step="0.25" value="2"></label>
+<label>Shutters<select id="n"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label><label>Loft<select id="l"><option value="0">No</option><option value="1">Yes</option></select></label><label>Drawers<select id="r"><option>0</option><option>2</option><option>3</option><option>4</option></select></label></div>
+<p><button class="main" id="copy">Copy client link</button></p><input id="link" readonly></details>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+// ADD YOUR LAMINATES HERE. For a catalog shade: put the image next to this file and add {name:'SF 101', file:'sf101.jpg'}
+const LAMINATES=[{name:'Oak',color:'#b98d5e',grain:1},{name:'Walnut',color:'#6b4730',grain:1},{name:'Ivory',color:'#ece4d4'},{name:'Grey',color:'#8d8e8c'},{name:'Sage',color:'#97a58c'}];
+const $=id=>document.getElementById(id), mv=$('mv'), q=new URLSearchParams(location.search), FT=.3048;
+const def={w:6,h:7,d:2,n:4,l:1,r:2};
+for(const k in def){const v=parseFloat(q.get(k));$(k).value=isFinite(v)&&v>=0?v:def[k]}
+if(q.has('w')||q.has('p'))$('admin').hidden=true;
+let sel=Math.min(LAMINATES.length-1,Math.max(0,parseInt(q.get('c'))||0));
+const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+for(const l of LAMINATES){const c=canvas(512,512),g=c.getContext('2d');
+if(l.file){const i=new Image();i.src=l.file;try{await i.decode();g.drawImage(i,0,0,512,512)}catch{g.fillStyle='#bbb';g.fillRect(0,0,512,512);l.name+=' (missing)'}}
+else{g.fillStyle=l.color;g.fillRect(0,0,512,512);if(l.grain){let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<220;i++){g.strokeStyle=`rgba(${r()>.5?'40,20,5':'255,235,205'},${.07+r()*.13})`;g.lineWidth=.5+r()*3;const x=r()*512,a=r()*12;g.beginPath();g.moveTo(x,0);g.bezierCurveTo(x+a,170,x-a,340,x,512);g.stroke()}}}
+l.img=c}
+function material(w,h){const S=.9,k=220,c=canvas(Math.max(8,Math.round(w*k)),Math.max(8,Math.round(h*k))),g=c.getContext('2d');
+for(let x=0;x<c.width;x+=S*k)for(let y=0;y<c.height;y+=S*k)g.drawImage(LAMINATES[sel].img,x,y,S*k+1,S*k+1);
+const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshStandardMaterial({map:t,roughness:q.get('fin')==='gloss'?.22:.65})}
+const metal=new THREE.MeshStandardMaterial({color:'#b9b7b2',metalness:.6,roughness:.35}), inner=new THREE.MeshStandardMaterial({color:'#2b2017',roughness:1});
+// Layout from a quotation drawing: ?p=x,y,w,h,type[,depth];...  in mm, x from left, y from floor. types: s sl sr shutter, d drawer, o open, f fixed panel
+// "@x,z,turn" in the list starts another wall of the same room (mm, degrees), so one link can hold an L or U kitchen
+const PARTS=[];let FRAME=[0,0,0],WALLS=0;
+for(const r of (q.get('p')||'').split(';').slice(0,300)){const a=r.split(',');if(r[0]==='@'){const f=[+a[0].slice(1),+a[1],+a[2]];if(f.every(isFinite)){FRAME=f;WALLS++}continue}
+const[x,y,w,h]=a.slice(0,4).map(Number);if([x,y,w,h].every(isFinite)&&w>0&&h>0&&x>=0&&y>=0&&w<=8000&&h<=4000)PARTS.push({x,y,w,h,t:a[4],d:Number(a[5])||Number(q.get('dp'))||600,f:FRAME})}
+const ext=k=>Math.max(...PARTS.map(k));
+// g glass, a oven/microwave, i steel appliance, r rolling shutter, k wicker baskets, b black gola strip, c countertop, z wall
+const solid=(c,m=0,r=.6,o=1)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r,transparent:o<1,opacity:o});
+const SOLID={a:solid('#222222',.3,.25),i:solid('#c9c9c9',.7,.35),r:solid('#c4c4c4',.6,.4),b:solid('#2e2e2e',.2,.5),c:solid('#4d4d4d',0,.8),z:solid('#999999',0,1),g:solid('#cfe8f2',.1,.05,.6)};
+function layout(){const scene=new THREE.Group(),T=.018,M=.001,g=.0035;let cur=scene,frame;const all=new THREE.Group();
+const box=(w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m||material(Math.max(w,d),h));o.position.set(x,y,z);cur.add(o)};
+for(const p of PARTS){if(p.f!==frame){frame=p.f;cur=new THREE.Group();cur.position.set(frame[0]*M,0,frame[1]*M);cur.rotation.y=frame[2]*Math.PI/180;all.add(cur)}const w=p.w*M,h=p.h*M,d=Math.min(2000,Math.max(18,p.d))*M,x=p.x*M+w/2,y=p.y*M+h/2,back=0,front=back+d;
+const S=SOLID[p.t];
+if(p.t==='b'||p.t==='c'||p.t==='z'){box(w,h,d,x,y,back+d/2,S);continue}
+if(p.t==='a'||p.t==='i'){box(w,h,d-T,x,y,back+(d-T)/2,inner);box(w-2*g,h-2*g,T,x,y,front-T/2,S);box(w*.8,.02,.02,x,y+h/2-.05,front+.008,metal);continue}
+if(p.t==='r'){box(w,h,d-T,x,y,back+(d-T)/2);const n=Math.max(1,Math.round(h/.055));for(let i=0;i<n;i++)box(w-.02,h/n-.004,T,x,y-h/2+h/n*(i+.5),front-T/2,S);continue}
+if(p.t==='g'){box(w,h,T,x,y,back+T/2);for(const sx of[-1,1])box(T,h,d,x+sx*(w-T)/2,y,back+d/2);for(const sy of[-1,0,1])box(w-2*T,T,d-.03,x,y+sy*(h-T)/2,back+(d-.03)/2);
+box(w-.1,h-.1,.004,x,y,front,S);for(const sx of[-1,1])box(.05,h-.006,T,x+sx*(w/2-.028),y,front);for(const sy of[-1,1])box(w-.106,.05,T,x,y+sy*(h/2-.028),front);continue}
+if(p.t==='k'){box(w,h,T,x,y,back+T/2,inner);for(const sx of[-1,1])box(T,h,d,x+sx*(w-T)/2,y,back+d/2);for(let j=0;j<3;j++){const by=y-h/2+h*(j+.18)/3,bh=h/3*.6;for(const yy of[by,by+bh])box(w-.05,.012,.012,x,yy,front-.01,metal);for(let i=0;i<=8;i++)box(.008,bh,.008,x-w/2+.028+i*(w-.056)/8,by+bh/2,front-.01,metal);box(w-.05,.008,d-.05,x,by,back+d/2,metal)}continue}
+if(p.t==='o'){box(w,h,T,x,y,back+T/2);for(const sx of[-1,1])box(T,h,d,x+sx*(w-T)/2,y,back+d/2);for(const sy of[-1,1])box(w-2*T,T,d,x,y+sy*(h-T)/2,back+d/2);continue}
+if(d<=T*1.5){box(w,h,d,x,y,back+d/2);continue}
+box(w,h,d-T,x,y,back+(d-T)/2);box(w-.006,h-.006,.002,x,y,front-.003,inner);box(w-2*g,h-2*g,T,x,y,front-T/2);
+if(p.t==='d')box(Math.min(.15,w*.4),.012,.025,x,y,front+.012,metal);
+else if(p.t!=='f'){const left=p.t==='sl'||(p.t!=='sr'&&x>1);box(.012,Math.min(.25,h*.4),.025,x+(left?-1:1)*(w/2-.045),y,front+.012,metal)}}
+const bb=new THREE.Box3().setFromObject(all),mid=bb.getCenter(new THREE.Vector3());all.position.set(-mid.x,0,-mid.z);scene.add(all);
+SIZE=bb.getSize(new THREE.Vector3());
+if(bb.min.y>.001){cur=scene;box(.002,.002,.002,0,.001,0,new THREE.MeshStandardMaterial({transparent:true,opacity:0,depthWrite:false}))}
+return scene}
+let SIZE;
+const BASE=PARTS.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h}));
+function unit(){const kx=+$('kx').value/100,ky=+$('ky').value/100;
+if(PARTS.length){PARTS.forEach((p,i)=>{const b=BASE[i];p.x=b.x*kx;p.w=b.w*kx;p.y=b.y*ky;p.h=b.h*ky});return layout()}const num=(k,min,max)=>Math.min(max,Math.max(min,+$(k).value||def[k]));
+const W=num('w',1,20)*FT*kx,H=num('h',1,12)*FT*ky,D=num('d',.5,4)*FT,n=+$('n').value||4,loft=+$('l').value,dr=+$('r').value;
+const scene=new THREE.Group(),T=.018,gap=.007;
+const box=(w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m||material(Math.max(w,d),h));o.position.set(x,y,z);scene.add(o)};
+box(W,H,D-T,0,H/2,-T/2);
+box(W-.01,H-.01,.002,0,H/2,D/2-T+.001,inner);
+const lh=loft?H*.22:0,dh=dr&&H-lh>.6?.2:0,z=D/2-T/2,sw=W/n;
+for(let i=0;i<n;i++){const x=-W/2+sw*(i+.5),hh=H-lh-dh;box(sw-gap,hh-gap,T,x,dh+hh/2,z);
+const hx=(i%2==0&&i<n-1)?x+sw/2-.05:x-sw/2+.05;box(.012,Math.min(.25,hh*.25),.025,hx,dh+hh*.55,D/2+.012,metal);
+if(loft){box(sw-gap,lh-gap,T,x,H-lh/2,z);box(.1,.012,.025,x,H-lh+.05,D/2+.012,metal)}}
+if(dh){const cols=Math.min(dr,n),rows=Math.ceil(dr/cols),cw=W/cols,rh=dh/rows;for(let i=0;i<dr;i++){const x=-W/2+cw*(i%cols+.5),y=dh-rh*(Math.floor(i/cols)+.5);box(cw-gap,rh-gap,T,x,y,z);box(Math.min(.15,cw*.4),.012,.025,x,y,D/2+.012,metal)}}
+return scene}
+let url,ver=0;
+async function build(){const mine=++ver,g=unit(),data=await new GLTFExporter().parseAsync(g,{binary:true});
+g.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==metal&&o.material!==inner&&!Object.values(SOLID).includes(o.material)){o.material.map?.dispose();o.material.dispose()}}});
+if(mine!==ver)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'}));mv.src=url;
+$('size').textContent=PARTS.length?`Overall: ${Math.round(SIZE.x*1000)} × ${Math.round(SIZE.z*1000)} mm on floor, ${Math.round((SIZE.y)*1000)} mm high`:`Size: ${+($('w').value*$('kx').value/100).toFixed(2)} ft wide × ${+($('h').value*$('ky').value/100).toFixed(2)} ft high × ${$('d').value} ft deep`;
+const p=new URLSearchParams();for(const k in def)p.set(k,$(k).value);p.set('c',sel);$('link').value=location.origin+location.pathname+'?'+p}
+function shades(){$('sh').textContent='';LAMINATES.forEach((l,i)=>{const b=document.createElement('button'),c=canvas(112,112);c.getContext('2d').drawImage(l.img,0,0,112,112);b.append(c,l.name);if(i==sel)b.className='on';b.onclick=()=>{sel=i;shades();build()};$('sh').append(b)})}
+for(const k in def)$(k).onchange=build;
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('link').value);$('copy').textContent='Copied'}catch{$('link').select()}};
+mv.addEventListener('load',()=>{$('note').textContent=mv.canActivateAR?WALLS>1?'Tap the button, point at the kitchen floor, then drag and turn the kitchen until it lines up with your walls.':(/iPhone|iPad/.test(navigator.userAgent)?'Tap the button, point at the floor near your wall, then push the unit against the wall.':'Tap the button, point at your wall and move the phone slowly, then slide the unit down to the floor.'):'Live AR is not available here. Open this link in Chrome (Android) or Safari (iPhone) on your phone.'});
+if(WALLS>1){mv.setAttribute('ar-placement','floor');mv.setAttribute('camera-orbit','165deg 55deg auto')}
+$('kx').onchange=$('ky').onchange=()=>{build();$('changed').hidden=$('kx').value==100&&$('ky').value==100};
+if(WALLS>1){$('fit').hidden=true}
+shades();build();
+</script></body></html>
